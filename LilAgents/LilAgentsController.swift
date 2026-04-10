@@ -9,16 +9,41 @@ class LilAgentsController {
     private var isHiddenForEnvironment = false
 
     func start() {
-        let char1 = WalkerCharacter(videoName: "walk-bruce-01", name: "Bruce")
-        let char2 = WalkerCharacter(videoName: "walk-jazz-01", name: "Jazz")
+        // Lila — daughter, pink sprite
+        let lilaColor = NSColor(red: 0.93, green: 0.45, blue: 0.62, alpha: 1.0)
+        let lilaFrames = CharacterSpriteGenerator.generateFrames(
+            isFemale: true, color: lilaColor,
+            size: CGSize(width: 104, height: 200)
+        )
+        let char1 = WalkerCharacter(videoName: "", name: "Lila")
+        char1.spriteFrames = lilaFrames
+        char1.characterColor = lilaColor
+        char1.personalCompletionSounds = [
+            (name: "lila-done", ext: "m4a"),
+            (name: "lila-done-2", ext: "m4a")
+        ]
 
-        // Detect available providers, then set first-run defaults
+        // Leo — son, sky-blue sprite
+        let leoColor = NSColor(red: 0.25, green: 0.60, blue: 0.95, alpha: 1.0)
+        let leoFrames = CharacterSpriteGenerator.generateFrames(
+            isFemale: false, color: leoColor,
+            size: CGSize(width: 104, height: 200)
+        )
+        let char2 = WalkerCharacter(videoName: "", name: "Leo")
+        char2.spriteFrames = leoFrames
+        char2.characterColor = leoColor
+        char2.personalCompletionSounds = [
+            (name: "leo-done", ext: "m4a"),
+            (name: "leo-done-2", ext: "m4a")
+        ]
+
+        // Detect available providers; on first run assign different providers to each character
         AgentProvider.detectAvailableProviders { [weak char1, weak char2] in
             guard let char1 = char1, let char2 = char2 else { return }
             if !UserDefaults.standard.bool(forKey: Self.onboardingKey) {
-                let first = AgentProvider.firstAvailable
-                char1.provider = first
-                char2.provider = first
+                let avail = AgentProvider.allCases.filter { $0.isAvailable }
+                char1.provider = avail.first ?? .claude
+                char2.provider = avail.dropFirst().first ?? avail.first ?? .claude
             }
         }
 
@@ -27,24 +52,19 @@ class LilAgentsController {
         char1.decelStart = 8.0
         char1.walkStop = 8.5
         char1.walkAmountRange = 0.4...0.65
+        char1.yOffset = -3
+        char1.flipXOffset = 0
+        char1.positionProgress = 0.3
+        char1.pauseEndTime = CACurrentMediaTime() + Double.random(in: 0.5...2.0)
 
         char2.accelStart = 3.9
         char2.fullSpeedStart = 4.5
         char2.decelStart = 8.0
         char2.walkStop = 8.75
         char2.walkAmountRange = 0.35...0.6
-        char1.yOffset = -3
         char2.yOffset = -7
-        char1.characterColor = NSColor(red: 0.4, green: 0.72, blue: 0.55, alpha: 1.0)
-        char2.characterColor = NSColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0)
-
-        char1.flipXOffset = 0
         char2.flipXOffset = -9
-
-        char1.positionProgress = 0.3
         char2.positionProgress = 0.7
-
-        char1.pauseEndTime = CACurrentMediaTime() + Double.random(in: 0.5...2.0)
         char2.pauseEndTime = CACurrentMediaTime() + Double.random(in: 8.0...14.0)
 
         char1.setup()
@@ -62,15 +82,15 @@ class LilAgentsController {
     }
 
     private func triggerOnboarding() {
-        guard let bruce = characters.first else { return }
-        bruce.isOnboarding = true
+        guard let lila = characters.first else { return }
+        lila.isOnboarding = true
         // Show "hi!" bubble after a short delay so the character is visible first
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            bruce.currentPhrase = "hi!"
-            bruce.showingCompletion = true
-            bruce.completionBubbleExpiry = CACurrentMediaTime() + 600 // stays until clicked
-            bruce.showBubble(text: "hi!", isCompletion: true)
-            bruce.playCompletionSound()
+            lila.currentPhrase = "hi!"
+            lila.showingCompletion = true
+            lila.completionBubbleExpiry = CACurrentMediaTime() + 600 // stays until clicked
+            lila.showBubble(text: "hi!", isCompletion: true)
+            lila.playCompletionSound()
         }
     }
 

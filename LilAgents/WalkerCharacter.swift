@@ -97,6 +97,20 @@ class WalkerCharacter {
     private var wasPopoverVisibleBeforeEnvironmentHide = false
     private var wasBubbleVisibleBeforeEnvironmentHide = false
 
+    // MARK: - Sprite character support
+    // Set spriteFrames before calling setup() to use a programmatic sprite instead of a video file.
+    var spriteFrames: [CGImage]? = nil
+    private var spriteLayer: CALayer?
+    private var spriteAnimTimer: Timer?
+    private var spriteFrameIndex: Int = 0
+
+    // Per-character completion sounds. Falls back to generic pings if empty or file not found.
+    var personalCompletionSounds: [(name: String, ext: String)] = []
+    private var lastPersonalSoundIndex: Int = -1
+
+    // Returns whichever layer carries the character's walking animation.
+    private var animationLayer: CALayer? { spriteLayer ?? playerLayer }
+
     init(videoName: String, name: String) {
         self.videoName = videoName
         self.name = name
@@ -118,7 +132,7 @@ class WalkerCharacter {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             window.setFrame(newFrame, display: true)
-            self.playerLayer.frame = CGRect(x: 0, y: 0, width: newWidth, height: newHeight)
+            self.animationLayer?.frame = CGRect(x: 0, y: 0, width: newWidth, height: newHeight)
             if let hostView = window.contentView {
                 hostView.frame = CGRect(x: 0, y: 0, width: newWidth, height: newHeight)
             }
@@ -129,20 +143,6 @@ class WalkerCharacter {
     }
 
     func setup() {
-        guard let videoURL = Bundle.main.url(forResource: videoName, withExtension: "mov") else {
-            print("Video \(videoName) not found")
-            return
-        }
-
-        let asset = AVAsset(url: videoURL)
-        queuePlayer = AVQueuePlayer()
-        looper = AVPlayerLooper(player: queuePlayer, templateItem: AVPlayerItem(asset: asset))
-
-        playerLayer = AVPlayerLayer(player: queuePlayer)
-        playerLayer.videoGravity = .resizeAspect
-        playerLayer.backgroundColor = NSColor.clear.cgColor
-        playerLayer.frame = CGRect(x: 0, y: 0, width: displayWidth, height: displayHeight)
-
         let screen = NSScreen.main!
         let dockTopY = screen.visibleFrame.origin.y
         let bottomPadding = displayHeight * 0.15
@@ -166,7 +166,33 @@ class WalkerCharacter {
         hostView.character = self
         hostView.wantsLayer = true
         hostView.layer?.backgroundColor = NSColor.clear.cgColor
-        hostView.layer?.addSublayer(playerLayer)
+
+        if let frames = spriteFrames, !frames.isEmpty {
+            // Sprite-based character — no video files required
+            let sl = CALayer()
+            sl.contents = frames[0]
+            sl.frame = CGRect(x: 0, y: 0, width: displayWidth, height: displayHeight)
+            sl.contentsGravity = .resizeAspect
+            sl.backgroundColor = CGColor.clear
+            hostView.layer?.addSublayer(sl)
+            spriteLayer = sl
+        } else if !videoName.isEmpty {
+            // Video-based character
+            guard let videoURL = Bundle.main.url(forResource: videoName, withExtension: "mov") else {
+                print("Video \(videoName) not found")
+                window.contentView = hostView
+                window.orderFrontRegardless()
+                return
+            }
+            let asset = AVAsset(url: videoURL)
+            queuePlayer = AVQueuePlayer()
+            looper = AVPlayerLooper(player: queuePlayer, templateItem: AVPlayerItem(asset: asset))
+            playerLayer = AVPlayerLayer(player: queuePlayer)
+            playerLayer.videoGravity = .resizeAspect
+            playerLayer.backgroundColor = NSColor.clear.cgColor
+            playerLayer.frame = CGRect(x: 0, y: 0, width: displayWidth, height: displayHeight)
+            hostView.layer?.addSublayer(playerLayer)
+        }
 
         window.contentView = hostView
         window.orderFrontRegardless()
@@ -181,7 +207,7 @@ class WalkerCharacter {
                 window.orderFrontRegardless()
             }
         } else {
-            queuePlayer.pause()
+            pauseAnimationOnly()
             window.orderOut(nil)
             popoverWindow?.orderOut(nil)
             thinkingBubbleWindow?.orderOut(nil)
@@ -195,7 +221,7 @@ class WalkerCharacter {
         wasPopoverVisibleBeforeEnvironmentHide = popoverWindow?.isVisible ?? false
         wasBubbleVisibleBeforeEnvironmentHide = thinkingBubbleWindow?.isVisible ?? false
 
-        queuePlayer.pause()
+        pauseAnimationOnly()
         window.orderOut(nil)
         popoverWindow?.orderOut(nil)
         thinkingBubbleWindow?.orderOut(nil)
@@ -215,7 +241,7 @@ class WalkerCharacter {
 
         window.orderFrontRegardless()
         if isWalking {
-            queuePlayer.play()
+            resumeAnimation()
         }
 
         if isIdleForPopover && wasPopoverVisibleBeforeEnvironmentHide {
@@ -253,8 +279,7 @@ class WalkerCharacter {
         isIdleForPopover = true
         isWalking = false
         isPaused = true
-        queuePlayer.pause()
-        queuePlayer.seek(to: .zero)
+        stopAnimation()
 
         if popoverWindow == nil {
             createPopoverWindow()
@@ -264,9 +289,9 @@ class WalkerCharacter {
         terminalView?.inputField.isEditable = false
         terminalView?.inputField.placeholderString = ""
         let welcome = """
-        hey! we're bruce and jazz — your lil dock agents.
+        hey! i'm \(name) — your lil dock agent.
 
-        click either of us to open a Claude AI chat. we'll walk around while you work and let you know when Claude's thinking.
+        click either of us to open a chat. we'll walk around while you work and say "Papa, it's done!" when we finish.
 
         check the menu bar icon (top right) for themes, sounds, and more options.
 
@@ -298,7 +323,7 @@ class WalkerCharacter {
         isOnboarding = false
         isPaused = true
         pauseEndTime = CACurrentMediaTime() + Double.random(in: 1.0...3.0)
-        queuePlayer.seek(to: .zero)
+        queuePlayer?.seek(to: .zero)
         controller?.completeOnboarding()
     }
 
@@ -313,8 +338,7 @@ class WalkerCharacter {
         isIdleForPopover = true
         isWalking = false
         isPaused = true
-        queuePlayer.pause()
-        queuePlayer.seek(to: .zero)
+        stopAnimation()
 
         // Always clear any bubble (thinking or completion) when popover opens
         showingCompletion = false
@@ -833,16 +857,88 @@ class WalkerCharacter {
 
     func playCompletionSound() {
         guard Self.soundsEnabled else { return }
+
+        // Try per-character sounds first
+        if !personalCompletionSounds.isEmpty {
+            var idx: Int
+            repeat {
+                idx = Int.random(in: 0..<personalCompletionSounds.count)
+            } while idx == lastPersonalSoundIndex && personalCompletionSounds.count > 1
+            lastPersonalSoundIndex = idx
+            let s = personalCompletionSounds[idx]
+            if let url = Bundle.main.url(forResource: s.name, withExtension: s.ext, subdirectory: "Sounds"),
+               let sound = NSSound(contentsOf: url, byReference: true) {
+                sound.play()
+                return
+            }
+            // File not yet recorded — fall through to generic pings
+        }
+
+        // Generic ping fallback
         var idx: Int
         repeat {
             idx = Int.random(in: 0..<Self.completionSounds.count)
         } while idx == Self.lastSoundIndex && Self.completionSounds.count > 1
         Self.lastSoundIndex = idx
-
         let s = Self.completionSounds[idx]
         if let url = Bundle.main.url(forResource: s.name, withExtension: s.ext, subdirectory: "Sounds"),
            let sound = NSSound(contentsOf: url, byReference: true) {
             sound.play()
+        }
+    }
+
+    // MARK: - Animation helpers
+
+    /// Starts (or restarts) the walking animation from the beginning.
+    private func startAnimation() {
+        if let frames = spriteFrames, !frames.isEmpty {
+            spriteAnimTimer?.invalidate()
+            spriteFrameIndex = 0
+            spriteLayer?.contents = frames[0]
+            spriteAnimTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 8.0, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                self.spriteFrameIndex = (self.spriteFrameIndex + 1) % frames.count
+                self.spriteLayer?.contents = frames[self.spriteFrameIndex]
+            }
+        } else {
+            queuePlayer?.seek(to: .zero)
+            queuePlayer?.play()
+        }
+    }
+
+    /// Stops the walking animation and resets to the idle (first) frame.
+    private func stopAnimation() {
+        if let frames = spriteFrames, !frames.isEmpty {
+            spriteAnimTimer?.invalidate()
+            spriteAnimTimer = nil
+            spriteLayer?.contents = frames[0]
+        } else {
+            queuePlayer?.pause()
+            queuePlayer?.seek(to: .zero)
+        }
+    }
+
+    /// Pauses the walking animation without seeking/resetting (for temporary hides).
+    private func pauseAnimationOnly() {
+        if spriteFrames != nil {
+            spriteAnimTimer?.invalidate()
+            spriteAnimTimer = nil
+        } else {
+            queuePlayer?.pause()
+        }
+    }
+
+    /// Resumes a previously paused animation without resetting.
+    private func resumeAnimation() {
+        if let frames = spriteFrames, !frames.isEmpty {
+            guard spriteAnimTimer == nil else { return }
+            spriteAnimTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 8.0, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                self.spriteFrameIndex = (self.spriteFrameIndex + 1) % frames.count
+                self.spriteLayer?.contents = frames[self.spriteFrameIndex]
+            }
+        } else {
+            queuePlayer?.play()
         }
     }
 
@@ -891,15 +987,13 @@ class WalkerCharacter {
         }
 
         updateFlip()
-        queuePlayer.seek(to: .zero)
-        queuePlayer.play()
+        startAnimation()
     }
 
     func enterPause() {
         isWalking = false
         isPaused = true
-        queuePlayer.pause()
-        queuePlayer.seek(to: .zero)
+        stopAnimation()
         let delay = Double.random(in: 5.0...12.0)
         pauseEndTime = CACurrentMediaTime() + delay
     }
@@ -907,12 +1001,10 @@ class WalkerCharacter {
     func updateFlip() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if goingRight {
-            playerLayer.transform = CATransform3DIdentity
-        } else {
-            playerLayer.transform = CATransform3DMakeScale(-1, 1, 1)
+        if let layer = animationLayer {
+            layer.transform = goingRight ? CATransform3DIdentity : CATransform3DMakeScale(-1, 1, 1)
+            layer.frame = CGRect(x: 0, y: 0, width: displayWidth, height: displayHeight)
         }
-        playerLayer.frame = CGRect(x: 0, y: 0, width: displayWidth, height: displayHeight)
         CATransaction.commit()
     }
 
