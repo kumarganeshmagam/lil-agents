@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Provider
 
 enum AgentProvider: String, CaseIterable {
-    case claude, codex, copilot, gemini, opencode, openclaw
+    case claude, codex, copilot, gemini
 
     private static let defaultsKey = "selectedProvider"
 
@@ -23,8 +23,6 @@ enum AgentProvider: String, CaseIterable {
         case .codex:    return "Codex"
         case .copilot:  return "Copilot"
         case .gemini:   return "Gemini"
-        case .opencode: return "OpenCode"
-        case .openclaw: return "OpenClaw"
         }
     }
 
@@ -47,8 +45,6 @@ enum AgentProvider: String, CaseIterable {
         case .codex:    return "codex"
         case .copilot:  return "copilot"
         case .gemini:   return "gemini"
-        case .opencode: return "opencode"
-        case .openclaw: return "openclaw"
         }
     }
 
@@ -60,11 +56,6 @@ enum AgentProvider: String, CaseIterable {
         let all = AgentProvider.allCases
         let group = DispatchGroup()
         for provider in all {
-            // OpenClaw is network-based, not a local binary
-            if provider == .openclaw {
-                availability[provider] = OpenClawConfig.load().authToken.isEmpty == false
-                continue
-            }
             group.enter()
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             ShellEnvironment.findBinary(name: provider.binaryName, fallbackPaths: [
@@ -82,7 +73,6 @@ enum AgentProvider: String, CaseIterable {
     }
 
     var isAvailable: Bool {
-        if self == .openclaw { return OpenClawConfig.load().authToken.isEmpty == false }
         return AgentProvider.availability[self] ?? false
     }
 
@@ -101,22 +91,23 @@ enum AgentProvider: String, CaseIterable {
             return "To install, run this in Terminal:\n  brew install copilot-cli\n\nOr: npm install -g @github/copilot-cli"
         case .gemini:
             return "To install, run this in Terminal:\n  npm install -g @google/gemini-cli\n\nThen authenticate:\n  gemini auth"
-        case .opencode:
-            return "To install, run this in Terminal:\n  curl -fsSL https://opencode.ai/install | bash"
-        case .openclaw:
-            return "OpenClaw is a self-hosted AI gateway.\n\nInstall: npm install -g openclaw\nStart:   openclaw gateway run\n\nDocs: https://docs.openclaw.ai"
         }
     }
 
-    func createSession() -> any AgentSession {
+    func createSession(workingDirectory: URL? = nil) -> any AgentSession {
+        let session: any AgentSession
         switch self {
-        case .claude:   return ClaudeSession()
-        case .codex:    return CodexSession()
-        case .copilot:  return CopilotSession()
-        case .gemini:   return GeminiSession()
-        case .opencode: return OpenCodeSession()
-        case .openclaw: return OpenClawSession()
+        case .claude:   session = ClaudeSession()
+        case .codex:    session = CodexSession()
+        case .copilot:  session = CopilotSession()
+        case .gemini:   session = GeminiSession()
         }
+        
+        if let workingDirectory = workingDirectory {
+            session.workingDirectory = workingDirectory
+        }
+        
+        return session
     }
 }
 
@@ -142,6 +133,7 @@ protocol AgentSession: AnyObject {
     var isRunning: Bool { get }
     var isBusy: Bool { get }
     var history: [AgentMessage] { get set }
+    var workingDirectory: URL { get set }
 
     var onText: ((String) -> Void)? { get set }
     var onError: ((String) -> Void)? { get set }

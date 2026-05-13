@@ -22,13 +22,26 @@ enum CharacterSize: String, CaseIterable {
 class WalkerCharacter {
     let videoName: String
     let name: String
+    
     var provider: AgentProvider {
         get {
-            let raw = UserDefaults.standard.string(forKey: "\(name)Provider") ?? "claude"
-            return AgentProvider(rawValue: raw) ?? .claude
+            AgentConfigurationManager.shared.provider(for: name)
         }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: "\(name)Provider")
+            var config = AgentConfigurationManager.shared.configuration(for: name)
+            config.provider = newValue.rawValue
+            AgentConfigurationManager.shared.setConfiguration(config, for: name)
+        }
+    }
+    
+    var workingDirectory: URL {
+        get {
+            AgentConfigurationManager.shared.workingDirectory(for: name)
+        }
+        set {
+            var config = AgentConfigurationManager.shared.configuration(for: name)
+            config.workingDirectory = newValue.path
+            AgentConfigurationManager.shared.setConfiguration(config, for: name)
         }
     }
     var size: CharacterSize {
@@ -264,7 +277,7 @@ class WalkerCharacter {
         terminalView?.inputField.isEditable = false
         terminalView?.inputField.placeholderString = ""
         let welcome = """
-        hey! we're bruce and jazz — your lil dock agents.
+        hey! we're dumbledore and sherlock — your lil dock agents.
 
         click either of us to open a Claude AI chat. we'll walk around while you work and let you know when Claude's thinking.
 
@@ -321,7 +334,7 @@ class WalkerCharacter {
         hideBubble()
 
         if session == nil {
-            let newSession = provider.createSession()
+            let newSession = provider.createSession(workingDirectory: workingDirectory)
             session = newSession
             wireSession(newSession)
             newSession.start()
@@ -515,7 +528,7 @@ class WalkerCharacter {
         hideBubble()
         terminalView?.resetState()
         terminalView?.showSessionMessage()
-        let newSession = provider.createSession()
+        let newSession = provider.createSession(workingDirectory: workingDirectory)
         session = newSession
         wireSession(newSession)
         newSession.start()

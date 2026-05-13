@@ -9,16 +9,19 @@ class LilAgentsController {
     private var isHiddenForEnvironment = false
 
     func start() {
-        let char1 = WalkerCharacter(videoName: "walk-bruce-01", name: "Bruce")
-        let char2 = WalkerCharacter(videoName: "walk-jazz-01", name: "Jazz")
+        let char1 = WalkerCharacter(videoName: "walk-bruce-01", name: "Sherlock")
+        let char2 = WalkerCharacter(videoName: "walk-jazz-01", name: "Dumbledore")
 
         // Detect available providers, then set first-run defaults
         AgentProvider.detectAvailableProviders { [weak char1, weak char2] in
             guard let char1 = char1, let char2 = char2 else { return }
-            if !UserDefaults.standard.bool(forKey: Self.onboardingKey) {
+            
+            // Initialize configurations if not already done
+            let manager = AgentConfigurationManager.shared
+            if !manager.hasCompletedSetup {
                 let first = AgentProvider.firstAvailable
-                char1.provider = first
-                char2.provider = first
+                manager.globalProvider = first
+                manager.createDefaultConfigurations(for: ["Sherlock", "Dumbledore"])
             }
         }
 

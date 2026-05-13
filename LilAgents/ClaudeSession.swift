@@ -11,6 +11,8 @@ class ClaudeSession: AgentSession {
     private(set) var isRunning = false
     private(set) var isBusy = false
     private static var binaryPath: String?
+    
+    var workingDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
 
     var onText: ((String) -> Void)?
     var onError: ((String) -> Void)?
@@ -58,7 +60,7 @@ class ClaudeSession: AgentSession {
             "--verbose",
             "--dangerously-skip-permissions"
         ]
-        proc.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        proc.currentDirectoryURL = workingDirectory
         proc.environment = ShellEnvironment.processEnvironment()
 
         let inPipe = Pipe()

@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import Sparkle
 
 @main
 struct LilAgentsApp: App {
@@ -14,10 +13,26 @@ struct LilAgentsApp: App {
 class AppDelegate: NSObject, NSApplicationDelegate {
     var controller: LilAgentsController?
     var statusItem: NSStatusItem?
-    let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    var setupWindowController: SetupWindowController?
+//    let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        
+        // Detect providers first
+        AgentProvider.detectAvailableProviders { [weak self] in
+            DispatchQueue.main.async {
+                self?.initializeApp()
+            }
+        }
+    }
+    
+    private func initializeApp() {
+        // Show setup window if first launch
+        if !AgentConfigurationManager.shared.hasCompletedSetup {
+            showSetupWindow()
+        }
+        
         controller = LilAgentsController()
         controller?.start()
         setupMenuBar()
@@ -25,6 +40,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         controller?.characters.forEach { $0.session?.terminate() }
+    }
+    
+    // MARK: - Setup
+    
+    private func showSetupWindow() {
+        setupWindowController = SetupWindowController()
+        setupWindowController?.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+    
+    @objc func openSettings() {
+        showSetupWindow()
     }
 
     // MARK: - Menu Bar
@@ -37,11 +64,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let menu = NSMenu()
 
-        let char1Item = NSMenuItem(title: "Bruce", action: #selector(toggleChar1), keyEquivalent: "1")
+        let char1Item = NSMenuItem(title: "Sherlock", action: #selector(toggleChar1), keyEquivalent: "1")
         char1Item.state = .on
         menu.addItem(char1Item)
 
-        let char2Item = NSMenuItem(title: "Jazz", action: #selector(toggleChar2), keyEquivalent: "2")
+        let char2Item = NSMenuItem(title: "Dumbledore", action: #selector(toggleChar2), keyEquivalent: "2")
         char2Item.state = .on
         menu.addItem(char2Item)
 
@@ -51,24 +78,86 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         soundItem.state = .on
         menu.addItem(soundItem)
 
+        menu.addItem(NSMenuItem.separator())
+
+        // Individual agent configuration (only show if using individual providers)
+        if AgentConfigurationManager.shared.useIndividualProviders {
+            // Sherlock Configuration
+            let char1ConfigItem = NSMenuItem(title: "Sherlock", action: nil, keyEquivalent: "")
+            let char1Menu = NSMenu()
+            
+            let char1ProviderLabel = NSMenuItem(title: "Provider", action: nil, keyEquivalent: "")
+            char1ProviderLabel.isEnabled = false
+            char1Menu.addItem(char1ProviderLabel)
+            
+            for (i, provider) in AgentProvider.allCases.enumerated() {
+                let currentProvider = controller?.characters.first?.provider ?? .claude
+                let item = NSMenuItem(title: "  \(provider.displayName)", action: #selector(switchChar1Provider(_:)), keyEquivalent: "")
+                item.tag = i
+                item.state = provider == currentProvider ? .on : .off
+                if !provider.isAvailable {
+                    item.isEnabled = false
+                }
+                char1Menu.addItem(item)
+            }
+            
+            char1Menu.addItem(NSMenuItem.separator())
+            let char1DirItem = NSMenuItem(title: "Change Working Directory...", action: #selector(changeChar1Directory), keyEquivalent: "")
+            char1Menu.addItem(char1DirItem)
+            
+            char1ConfigItem.submenu = char1Menu
+            menu.addItem(char1ConfigItem)
+            
+            // Dumbledore Configuration
+            let char2ConfigItem = NSMenuItem(title: "Dumbledore", action: nil, keyEquivalent: "")
+            let char2Menu = NSMenu()
+            
+            let char2ProviderLabel = NSMenuItem(title: "Provider", action: nil, keyEquivalent: "")
+            char2ProviderLabel.isEnabled = false
+            char2Menu.addItem(char2ProviderLabel)
+            
+            for (i, provider) in AgentProvider.allCases.enumerated() {
+                let currentProvider = controller?.characters.count ?? 0 > 1 ? controller?.characters[1].provider : .claude
+                let item = NSMenuItem(title: "  \(provider.displayName)", action: #selector(switchChar2Provider(_:)), keyEquivalent: "")
+                item.tag = i
+                item.state = provider == currentProvider ? .on : .off
+                if !provider.isAvailable {
+                    item.isEnabled = false
+                }
+                char2Menu.addItem(item)
+            }
+            
+            char2Menu.addItem(NSMenuItem.separator())
+            let char2DirItem = NSMenuItem(title: "Change Working Directory...", action: #selector(changeChar2Directory), keyEquivalent: "")
+            char2Menu.addItem(char2DirItem)
+            
+            char2ConfigItem.submenu = char2Menu
+            menu.addItem(char2ConfigItem)
+            
+            menu.addItem(NSMenuItem.separator())
+        }
+
         // Provider submenu (applies to all characters)
         let providerItem = NSMenuItem(title: "Provider", action: nil, keyEquivalent: "")
         let providerMenu = NSMenu()
-        let currentProvider = controller?.characters.first?.provider ?? .claude
-        for (i, provider) in AgentProvider.allCases.enumerated() {
-            let item = NSMenuItem(title: provider.displayName, action: #selector(switchProvider(_:)), keyEquivalent: "")
-            item.tag = i
-            item.state = provider == currentProvider ? .on : .off
-            if !provider.isAvailable {
-                item.isEnabled = false
+        
+        if !AgentConfigurationManager.shared.useIndividualProviders {
+            let currentProvider = AgentConfigurationManager.shared.globalProvider
+            for (i, provider) in AgentProvider.allCases.enumerated() {
+                let item = NSMenuItem(title: provider.displayName, action: #selector(switchProvider(_:)), keyEquivalent: "")
+                item.tag = i
+                item.state = provider == currentProvider ? .on : .off
+                if !provider.isAvailable {
+                    item.isEnabled = false
+                }
+                providerMenu.addItem(item)
             }
-            providerMenu.addItem(item)
+            providerMenu.addItem(NSMenuItem.separator())
         }
-        providerMenu.addItem(NSMenuItem.separator())
-        let gatewayItem = NSMenuItem(title: "Advanced Settings\u{2026}", action: #selector(openGatewaySettings), keyEquivalent: "")
-        gatewayItem.tag = -1
-        providerMenu.addItem(gatewayItem)
-
+        
+        let settingsItem = NSMenuItem(title: "Configuration...", action: #selector(openSettings), keyEquivalent: ",")
+        providerMenu.addItem(settingsItem)
+        
         providerItem.submenu = providerMenu
         menu.addItem(providerItem)
 
@@ -118,9 +207,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
-        updateItem.target = updaterController
-        menu.addItem(updateItem)
+//        let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+//        updateItem.target = updaterController
+//        menu.addItem(updateItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -170,6 +259,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard idx < allProviders.count else { return }
         let newProvider = allProviders[idx]
 
+        // Update global configuration
+        AgentConfigurationManager.shared.globalProvider = newProvider
+        
+        // Update all characters
         controller?.characters.forEach { char in
             if char.provider == newProvider { return }
             char.provider = newProvider
@@ -183,7 +276,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if let providerMenu = sender.menu {
-            for item in providerMenu.items {
+            for item in providerMenu.items where item.action == #selector(switchProvider(_:)) {
                 item.state = item.tag == idx ? .on : .off
             }
         }
@@ -243,17 +336,89 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         WalkerCharacter.soundsEnabled.toggle()
         sender.state = WalkerCharacter.soundsEnabled ? .on : .off
     }
-
-    @objc func openGatewaySettings() {
-        OpenClawSession.showSettingsPanel { [weak self] in
-            // If OpenClaw is the active provider, reconnect with new settings
-            guard AgentProvider.current == .openclaw else { return }
-            self?.controller?.characters.forEach { char in
-                char.session?.terminate()
-                char.session = nil
+    
+    // MARK: - Individual Agent Configuration
+    
+    @objc func switchChar1Provider(_ sender: NSMenuItem) {
+        guard let chars = controller?.characters, !chars.isEmpty else { return }
+        let idx = sender.tag
+        let allProviders = AgentProvider.allCases
+        guard idx < allProviders.count else { return }
+        
+        let newProvider = allProviders[idx]
+        chars[0].provider = newProvider
+        chars[0].session?.terminate()
+        chars[0].session = nil
+        chars[0].popoverWindow?.orderOut(nil)
+        chars[0].popoverWindow = nil
+        chars[0].terminalView = nil
+        
+        if let menu = sender.menu {
+            for item in menu.items where item.action == #selector(switchChar1Provider(_:)) {
+                item.state = item.tag == idx ? .on : .off
             }
         }
     }
+    
+    @objc func switchChar2Provider(_ sender: NSMenuItem) {
+        guard let chars = controller?.characters, chars.count > 1 else { return }
+        let idx = sender.tag
+        let allProviders = AgentProvider.allCases
+        guard idx < allProviders.count else { return }
+        
+        let newProvider = allProviders[idx]
+        chars[1].provider = newProvider
+        chars[1].session?.terminate()
+        chars[1].session = nil
+        chars[1].popoverWindow?.orderOut(nil)
+        chars[1].popoverWindow = nil
+        chars[1].terminalView = nil
+        
+        if let menu = sender.menu {
+            for item in menu.items where item.action == #selector(switchChar2Provider(_:)) {
+                item.state = item.tag == idx ? .on : .off
+            }
+        }
+    }
+    
+    @objc func changeChar1Directory() {
+        guard let chars = controller?.characters, !chars.isEmpty else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = chars[0].workingDirectory
+        
+        if panel.runModal() == .OK, let url = panel.url {
+            chars[0].workingDirectory = url
+            chars[0].session?.workingDirectory = url
+        }
+    }
+    
+    @objc func changeChar2Directory() {
+        guard let chars = controller?.characters, chars.count > 1 else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = chars[1].workingDirectory
+        
+        if panel.runModal() == .OK, let url = panel.url {
+            chars[1].workingDirectory = url
+            chars[1].session?.workingDirectory = url
+        }
+    }
+
+//    @objc func openGatewaySettings() {
+//        OpenClawSession.showSettingsPanel { [weak self] in
+//            // If OpenClaw is the active provider, reconnect with new settings
+//            guard AgentProvider.current == .openclaw else { return }
+//            self?.controller?.characters.forEach { char in
+//                char.session?.terminate()
+//                char.session = nil
+//            }
+//        }
+//    }
 
     @objc func quitApp() {
         NSApp.terminate(nil)
