@@ -1,0 +1,93 @@
+<Window x:Class="LilAgents.Windows.TerminalWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="360" Height="480"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Title="LilAgents Terminal">
+    <Border x:Name="RootBorder"
+            CornerRadius="16"
+            BorderThickness="1.5"
+            ClipToBounds="True">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36"/>
+                <RowDefinition Height="1"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="44"/>
+            </Grid.RowDefinitions>
+
+            <!-- Title bar -->
+            <Grid Grid.Row="0" x:Name="TitleBar" MouseLeftButtonDown="TitleBar_MouseDown">
+                <TextBlock x:Name="TitleText"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontWeight="Bold" FontSize="11"/>
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <Button x:Name="CopyBtn" Content="⎘" ToolTip="Copy last response"
+                            Click="CopyBtn_Click"
+                            Style="{DynamicResource TitleButtonStyle}"/>
+                    <Button x:Name="RefreshBtn" Content="↺" ToolTip="Restart session"
+                            Click="RefreshBtn_Click"
+                            Style="{DynamicResource TitleButtonStyle}"/>
+                    <Button Content="×" ToolTip="Close"
+                            Click="CloseBtn_Click"
+                            Style="{DynamicResource TitleButtonStyle}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Separator -->
+            <Rectangle Grid.Row="1" x:Name="Separator"/>
+
+            <!-- Terminal output -->
+            <ScrollViewer Grid.Row="2" x:Name="OutputScroll"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <RichTextBox x:Name="OutputBox"
+                             IsReadOnly="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Padding="12,10,12,6"
+                             IsDocumentEnabled="True"
+                             VerticalScrollBarVisibility="Disabled"/>
+            </ScrollViewer>
+
+            <!-- Input area -->
+            <Border Grid.Row="3" x:Name="InputBorder"
+                    CornerRadius="8"
+                    Margin="8,4,8,8"
+                    Padding="4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="InputBox"
+                             Grid.Column="0"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             FontSize="12"
+                             VerticalContentAlignment="Center"
+                             KeyDown="InputBox_KeyDown"
+                             TextChanged="InputBox_TextChanged"/>
+                    <TextBlock x:Name="PlaceholderText"
+                               Grid.Column="0"
+                               IsHitTestVisible="False"
+                               VerticalAlignment="Center"
+                               Margin="4,0,0,0"
+                               Opacity="0.45"/>
+                    <Button x:Name="SendBtn" Grid.Column="1"
+                            Content="↵" Width="28" Height="28"
+                            Click="SendBtn_Click"
+                            Style="{DynamicResource SendButtonStyle}"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

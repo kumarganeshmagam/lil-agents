@@ -1,0 +1,12 @@
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\bin\Debug\net8.0\LilAgents.Core.deps.json
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\bin\Debug\net8.0\LilAgents.Core.dll
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\bin\Debug\net8.0\LilAgents.Core.pdb
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.GeneratedMSBuildEditorConfig.editorconfig
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.AssemblyInfoInputs.cache
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.AssemblyInfo.cs
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.csproj.CoreCompileInputs.cache
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.sourcelink.json
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.dll
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\refint\LilAgents.Core.dll
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\LilAgents.Core.pdb
+E:\AI\lil-agents\lil-agents\.claude\worktrees\gracious-gates-fa0d6b\lil-agents-windows\LilAgents.Core\obj\Debug\net8.0\ref\LilAgents.Core.dll
